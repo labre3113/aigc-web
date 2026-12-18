@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文字工作台 · 中文文本改写</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- 管理员登录弹窗（游客免登录直接使用工作台，仅管理员配置需登录） -->
+  <div id="login-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+    <section class="panel login-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="login-modal-title">管理员登录</h2>
+          <p class="muted-sm">登录后可管理模型接口、API Key、提示词模板与管理员密码。</p>
+        </div>
+        <button type="button" class="btn btn-quiet btn-sm" id="login-modal-close" aria-label="关闭">关闭</button>
+      </div>
+      <form id="login-form" class="stack-md">
+        <label class="field">
+          <span>账号</span>
+          <input id="login-username" name="username" type="text" value="" placeholder="请输入管理员账号" autocomplete="username" required>
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input id="login-password" name="password" type="password" placeholder="请输入管理员密码" autocomplete="current-password" required>
+        </label>
+        <p id="login-error" class="error-box hidden"></p>
+        <button type="submit" class="btn btn-primary btn-block" id="login-submit">登录管理后台</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 4h10l4 4v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>
+            <path d="M14 4v5h5"/>
+            <path d="M8 13h8"/>
+            <path d="M8 17h5"/>
+          </svg>
+        </span>
+        <div>
+          <div class="brand-name-row">
+            <strong class="brand-name">文字工作台</strong>
+            <span id="provider-pill" class="pill pill-neutral hidden"></span>
+          </div>
+          <div class="brand-sub">中文文章改写与前后对照</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="privacy-indicator" class="privacy-badge">
+          <span class="status-dot dot-ok"></span>
+          <span id="privacy-text">仅本人可见</span>
+        </span>
+        <nav id="admin-nav" class="admin-nav hidden" aria-label="管理员导航">
+          <button type="button" class="btn btn-quiet btn-sm active" data-view="workbench">工作台</button>
+          <button type="button" class="btn btn-quiet btn-sm" data-view="settings">系统设置</button>
+        </nav>
+        <button type="button" class="btn btn-quiet btn-sm" id="open-login-btn">管理员登录</button>
+        <button type="button" class="btn btn-quiet btn-sm hidden" id="logout-btn">退出管理</button>
+      </div>
+    </header>
+
+    <main>
+    <!-- 主工作台视图（游客与管理员共用，单页完成提交、最近任务与双色前后对照） -->
+    <div id="view-workbench" class="stack-lg">
+      <section class="hero">
+        <div>
+          <h1>降低文章 AI 率</h1>
+          <p class="hero-sub">粘贴中文文章，生成前后对照结果，并查看每段 AI 检测率。</p>
+        </div>
+        <div class="hero-eta">通常需要 5–20 分钟</div>
+      </section>
+
+      <!-- 1. 新建改写任务卡片 -->
+      <section class="panel editor">
+        <form id="create-job-form" class="editor-body">
+          <div class="panel-head">
+            <div>
+              <h2>新建改写任务</h2>
+              <p class="muted-sm">支持粘贴正文或导入 DOCX / PDF / TXT 文档，生成后可在下方逐段核对差异并导出 DOCX。</p>
+            </div>
+            <div class="panel-head-right">
+              <div class="source-switch" role="tablist" aria-label="输入方式">
+                <button type="button" class="seg-btn active" id="tab-source-text" data-source="text" role="tab" aria-selected="true">粘贴正文</button>
+                <button type="button" class="seg-btn" id="tab-source-file" data-source="file" role="tab" aria-selected="false">导入文档 / PDF</button>
+              </div>
+              <span id="input-char-count" class="char-count">0 段 · 0 字</span>
+            </div>
+          </div>
+
+          <div id="source-text-panel">
+            <textarea id="job-text" class="src-textarea" rows="8" placeholder="在这里粘贴正文……"></textarea>
+          </div>
+
+          <div id="source-file-panel" class="hidden">
+            <input type="file" id="job-file" class="hidden" accept=".docx,.pdf,.txt,.md">
+            <div id="file-dropzone" class="upload-box" role="button" tabindex="0" aria-label="点击选择或拖拽文档到此区域">
+              <div class="upload-icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <path d="M12 18v-6"/>
+                  <path d="M9 15l3-3 3 3"/>
+                </svg>
+              </div>
+              <div class="upload-title">点击选择文件，或将文档 / PDF 拖拽至此</div>
+              <div class="muted-sm">支持 .docx、.pdf、.txt、.md，单文件上限 20 MB</div>
+              <div class="upload-formats">
+                <span class="pill pill-neutral">DOCX 保留原排版导出</span>
+                <span class="pill pill-neutral">PDF 提取正文智能合段</span>
+                <span class="pill pill-neutral">TXT / MD 无损分块</span>
+              </div>
+            </div>
+            <div id="selected-file-card" class="file-card hidden">
+              <div class="file-card-left">
+                <span id="selected-file-badge" class="pill pill-accent">PDF</span>
+                <div class="file-card-info">
+                  <strong id="selected-file-name" class="file-card-name"></strong>
+                  <span id="selected-file-meta" class="muted-sm"></span>
+                </div>
+              </div>
+              <div class="action-group">
+                <button type="button" class="btn btn-quiet btn-sm" id="change-file-btn">更换文件</button>
+                <button type="button" class="btn btn-danger-ghost btn-sm" id="remove-file-btn">移除</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="editor-foot">
+            <span class="muted-sm" id="submit-hint">提交后保留历史记录，可继续使用本页并在下方查看前后对照。</span>
+            <div class="action-group">
+              <span id="submit-status" class="muted-sm" aria-live="polite"></span>
+              <button type="button" class="btn btn-quiet hidden" id="clear-input-btn">清空</button>
+              <button type="submit" class="btn btn-primary" id="create-job-submit">开始改写</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- 2. 原文与改写结果前后双色对照（置于最近任务上方；仅保留前后文对照，删除审校与导出TXT） -->
+      <section id="compare-panel" class="panel compare-panel hidden">
+        <div class="compare-head">
+          <div class="compare-head-left">
+            <div class="title-line">
+              <h2 id="detail-heading">原文与修改后文章</h2>
+              <span id="detail-status-badge" class="tag tag-neutral">-</span>
+              <code id="detail-id-code" class="mono-id"></code>
+            </div>
+            <p id="detail-meta-line" class="muted-sm"></p>
+          </div>
+          <div class="action-group">
+            <button type="button" class="btn btn-quiet btn-sm hidden" id="btn-pause">暂停</button>
+            <button type="button" class="btn btn-primary btn-sm hidden" id="btn-resume">继续执行</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm hidden" id="btn-cancel">取消</button>
+            <button type="button" class="btn btn-quiet btn-sm" id="btn-copy-original">复制原文</button>
+            <button type="button" class="btn btn-quiet btn-sm" id="btn-copy-fulltext">复制修改后文章</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-export-docx">导出 DOCX</button>
+          </div>
+        </div>
+
+        <div id="detail-progress-section" class="progress-section hidden">
+          <div class="progress-track">
+            <div id="detail-progress-bar" class="progress-bar"></div>
+          </div>
+          <div class="progress-stats">
+            <span id="detail-progress-text">0 / 0 分块</span>
+            <span id="detail-usage-text">Token: 0</span>
+          </div>
+        </div>
+
+        <p id="detail-error-banner" class="error-box hidden"></p>
+
+        <div class="diff-legend">
+          <div class="diff-legend-left">
+            <span class="muted-sm">差异颜色标记：</span>
+            <mark class="diff-del diff-legend-item">原文删改部分</mark>
+            <mark class="diff-add diff-legend-item">改写新增 / 替换部分</mark>
+            <span class="muted-sm">未高亮部分表示保持原样</span>
+          </div>
+          <div id="detail-quality-badges" class="quality-badges"></div>
+        </div>
+
+        <div class="compare-table">
+          <div class="compare-col-heads">
+            <div class="col-head">
+              <strong>原文</strong>
+              <span id="detail-original-meta" class="muted-sm tabular">0 段 · 0 字</span>
+            </div>
+            <div class="col-head col-head-result">
+              <strong>修改后文章</strong>
+              <span id="detail-output-meta" class="muted-sm tabular">0 段 · 0 字</span>
+            </div>
+          </div>
+          <div id="detail-compare-rows" class="compare-rows"></div>
+        </div>
+      </section>
+
+      <!-- 3. 最近任务 / 历史记录（游客仅可见本人记录，管理员可见全部记录） -->
+      <section id="jobs-panel" class="panel jobs-panel">
+        <div class="panel-head">
+          <div>
+            <h2>最近任务</h2>
+            <p id="jobs-panel-sub" class="muted-sm">保留本人历史改写记录与前后全文，选择一项在上方查看对照；中断的任务可以续跑。</p>
+          </div>
+          <div class="jobs-tools">
+            <input id="history-search" type="search" class="search-input" placeholder="按原文或改写内容筛选……">
+            <select id="history-status" class="status-select">
+              <option value="all">全部状态</option>
+              <option value="completed">已完成</option>
+              <option value="queued">排队中</option>
+              <option value="paused">已暂停</option>
+              <option value="failed">失败</option>
+              <option value="cancelled">已取消</option>
+            </select>
+            <button type="button" class="btn btn-quiet btn-sm" id="refresh-history-btn">刷新</button>
+          </div>
+        </div>
+        <div id="history-list" class="job-list"></div>
+      </section>
+    </div>
+
+    <!-- 管理员专属系统设置视图 -->
+    <div id="view-settings" class="stack-lg hidden">
+      <section class="hero">
+        <div>
+          <h1>模型、提示词与安全设置</h1>
+          <p class="hero-sub">外部模型 API Key 仅写入受限凭据文件 <code>secrets.json</code>，永不通过接口明文回传。</p>
+        </div>
+        <button type="button" class="btn btn-quiet btn-sm" id="back-to-workbench-btn">返回工作台</button>
+      </section>
+
+      <div id="usage-cards" class="stats-grid">
+        <div class="stat-card"><span class="muted-sm">累计调用</span><strong id="stat-calls">0</strong></div>
+        <div class="stat-card"><span class="muted-sm">输入 Token</span><strong id="stat-in">0</strong></div>
+        <div class="stat-card"><span class="muted-sm">输出 Token</span><strong id="stat-out">0</strong></div>
+        <div class="stat-card"><span class="muted-sm">总计 Token</span><strong id="stat-total">0</strong></div>
+      </div>
+
+      <form id="settings-model-form" class="panel panel-pad stack-md">
+        <div class="section-label">模型接口与运行控制</div>
+        <div class="form-row">
+          <label class="field flex-1">
+            <span>模型引擎</span>
+            <select id="set-provider">
+              <option value="mock">本地模拟引擎（离线测试，无需 API Key）</option>
+              <option value="openai_compatible">OpenAI 兼容 HTTPS 接口</option>
+            </select>
+          </label>
+          <label class="field flex-2">
+            <span>模型名称</span>
+            <input id="set-model-name" type="text" placeholder="例如：gpt-4o-mini / deepseek-chat">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label class="field flex-2">
+            <span>Base URL（仅限 https://，填写 API 根地址如 /v1，非 pricing 网页）</span>
+            <input id="set-base-url" type="url" placeholder="https://api.example.com/v1">
+          </label>
+          <label class="field flex-2">
+            <div class="field-head">
+              <span>API Key（留空保持不变）</span>
+              <span id="api-key-status" class="muted-sm">未配置</span>
+            </div>
+            <input id="set-api-key" type="password" placeholder="输入新的 API Key" autocomplete="new-password">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label class="field flex-1">
+            <span>连接超时（秒）</span>
+            <input id="set-connect-timeout" type="number" min="5" max="60" value="15">
+          </label>
+          <label class="field flex-1">
+            <span>响应超时（秒）</span>
+            <input id="set-response-timeout" type="number" min="15" max="180" value="150">
+          </label>
+          <label class="field flex-1">
+            <span>最大重试次数</span>
+            <input id="set-max-retries" type="number" min="0" max="5" value="3">
+          </label>
+          <label class="field flex-1">
+            <span>并发上限（1–3）</span>
+            <input id="set-concurrency" type="number" min="1" max="3" value="1">
+          </label>
+        </div>
+
+        <div class="form-actions">
+          <div class="action-group">
+            <button type="button" class="btn btn-quiet" id="btn-test-model">测试模型连通性</button>
+            <button type="button" class="btn btn-danger-ghost" id="btn-clear-key">清除已存 API Key</button>
+            <span id="model-test-result" class="muted-sm hidden" aria-live="polite"></span>
+          </div>
+          <button type="submit" class="btn btn-primary">保存模型设置</button>
+        </div>
+      </form>
+
+      <section class="panel panel-pad stack-md">
+        <div class="section-label">提示词模板管理（PaperYY 专项两轮方案）</div>
+        <div class="form-row">
+          <label class="field flex-1">
+            <span>轮次</span>
+            <select id="prompt-round-select">
+              <option value="1">第 1 轮</option>
+              <option value="2">第 2 轮</option>
+            </select>
+          </label>
+          <div class="field flex-1">
+            <span>当前版本</span>
+            <div id="prompt-version-info" class="readonly-box">v1</div>
+          </div>
+        </div>
+        <label class="field">
+          <span>系统提示词正文</span>
+          <textarea id="prompt-content-editor" rows="10"></textarea>
+        </label>
+        <div class="form-actions">
+          <span class="muted-sm">保存后版本号自动递增，后续新建任务立即生效。</span>
+          <button type="button" class="btn btn-primary" id="btn-save-prompt">保存当前提示词</button>
+        </div>
+      </section>
+
+      <form id="password-form" class="panel panel-pad stack-md">
+        <div class="section-label">修改管理员密码</div>
+        <div class="form-row">
+          <label class="field flex-1">
+            <span>当前密码</span>
+            <input id="pw-current" type="password" required>
+          </label>
+          <label class="field flex-1">
+            <span>新密码（至少 8 位）</span>
+            <input id="pw-new" type="password" minlength="8" required>
+          </label>
+        </div>
+        <div class="form-actions">
+          <span class="muted-sm">修改后会立即吊销其他浏览器上的旧管理会话。</span>
+          <button type="submit" class="btn btn-quiet">更新密码</button>
+        </div>
+      </form>
+    </div>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

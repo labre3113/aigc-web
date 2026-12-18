@@ -1,0 +1,4 @@
+# 核心运行依赖 Python 3.12+ 标准库、python-docx、pypdf；生产环境补充 gunicorn
+python-docx==1.2.0
+pypdf>=5.0.0
+gunicorn>=22.0.0

@@ -1,0 +1,16 @@
+[Unit]
+Description=AIGC Text Rewrite Workbench (Queue Worker)
+After=network.target
+
+[Service]
+Type=simple
+User=aigc
+WorkingDirectory=/opt/aigc-web/current
+EnvironmentFile=/opt/aigc-web/shared/.env
+ExecStart=/opt/aigc-web/venv/bin/python -m backend.worker
+Restart=on-failure
+RestartSec=5
+MemoryMax=350M
+
+[Install]
+WantedBy=multi-user.target

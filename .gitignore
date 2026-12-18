@@ -1,0 +1,30 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.env
+data/
+shared/
+*.db
+*.db-wal
+*.db-shm
+*.log
+.pytest_cache/
+.test_tmp/
+
+# Local configuration, backups, and operational notes
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.json
+backups/
+data_preview/
+/HANDOVER.md
+
+# Private research inputs and generated documents
+/research/reports/
+/research/*.json
+/research/*.jsonl
+/research/attribution_report.md
